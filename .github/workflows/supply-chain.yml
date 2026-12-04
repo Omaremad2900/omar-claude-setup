@@ -1,0 +1,181 @@
+name: Supply chain
+
+# Plugins and MCP servers "can execute arbitrary code with your user privileges"
+# (rules/mcp-policy.md). That is a supply chain, and until this workflow existed
+# we had no inventory of it and no attestation that a given SBOM described a
+# given commit.
+#
+# Three things run here:
+#   1. an SBOM of the trusted-execution surface, attested to this commit
+#   2. proof that every MCP package we point at actually resolves on the registry
+#      (defence against slopsquatting — 127 package names were invented
+#      identically by all five frontier models, 53 still registrable)
+#   3. a behavioural audit of the skill inventory, which fails only on the
+#      conditions that silently break routing
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  schedule:
+    # Weekly. The inventory is only useful if it tracks reality, and reality here
+    # moves without us touching the repo — @latest MCP servers, plugin updates.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sbom:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # required to sign the provenance attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Generate CycloneDX SBOM
+        # --offline: the runner has no ~/.claude, so registry resolution would add
+        # nothing. The value here is the committed .mcp.json and plugin manifest.
+        run: node scripts/sbom.mjs --out sbom.json --offline
+
+      - name: SBOM is well-formed CycloneDX 1.6
+        run: |
+          node -e "
+            const b = JSON.parse(require('fs').readFileSync('sbom.json','utf8'));
+            if (b.bomFormat !== 'CycloneDX') throw new Error('not CycloneDX');
+            if (b.specVersion !== '1.6') throw new Error('unexpected specVersion ' + b.specVersion);
+            if (!Array.isArray(b.components)) throw new Error('no components array');
+            console.log(b.components.length + ' components');
+          "
+
+      - name: Attest build provenance
+        # Binds this SBOM to this commit, this workflow, and this runner. Without
+        # it an SBOM is an unverifiable claim about unspecified code.
+        #
+        # Gated on visibility because GitHub's attestation API is not available for
+        # USER-OWNED PRIVATE repositories — it fails with "Feature not available for
+        # user-owned private repositories". That is a platform limit, not something
+        # a config change fixes. The three ways to get real attestation are: make the
+        # repo public, move it into an organisation, or be on a plan that includes it.
+        # Until one of those is true, the digest step below is the honest substitute.
+        if: ${{ github.event.repository.visibility == 'public' }}
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: sbom.json
+
+      - name: Record SBOM digest (no attestation available)
+        # Fallback when attestation cannot run. This is deliberately NOT called
+        # provenance: a digest in a log proves the SBOM has not changed since this
+        # run, and nothing more. It does not prove who produced it or on what.
+        # Stating that plainly beats a green check that implies more than it delivers.
+        if: ${{ github.event.repository.visibility != 'public' }}
+        run: |
+          digest=$(sha256sum sbom.json | cut -d' ' -f1)
+          {
+            echo "### SBOM recorded — not attested"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| sha256 | \`$digest\` |"
+            echo "| commit | \`${GITHUB_SHA}\` |"
+            echo "| run | \`${GITHUB_RUN_ID}\` |"
+            echo ""
+            echo "Build provenance attestation is unavailable for user-owned private"
+            echo "repositories. This digest binds the SBOM to this run only — it is not"
+            echo "a signed provenance statement. To get real attestation, make the"
+            echo "repository public or move it into an organisation."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "sbom sha256: $digest"
+
+      - name: Publish SBOM as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.json
+          retention-days: 90
+
+  packages-exist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Every MCP package resolves on the registry
+        # A package name that does not resolve is either a typo or a name waiting
+        # for someone to register it. Both are the same failure at install time.
+        run: |
+          set -euo pipefail
+          fail=0
+          # Extract npm package specs from the stdio server argv arrays.
+          pkgs=$(node -e "
+            const fs=require('fs');
+            const strip=s=>s.charCodeAt(0)===0xFEFF?s.slice(1):s;
+            const j=JSON.parse(strip(fs.readFileSync('.mcp.json','utf8')));
+            const out=new Set();
+            for (const [name,cfg] of Object.entries(j.mcpServers||{})) {
+              if (name.startsWith('//') || cfg.type==='http' || cfg.type==='sse') continue;
+              for (const a of cfg.args||[]) {
+                if (typeof a!=='string') continue;
+                if (['-y','/c','npx','cmd'].includes(a) || a.startsWith('--')) continue;
+                if (/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*(@.+)?$/i.test(a)) { out.add(a); break; }
+              }
+            }
+            console.log([...out].join('\n'));
+          ")
+          for p in $pkgs; do
+            if npm view "$p" version >/dev/null 2>&1; then
+              echo "  ok         $p -> $(npm view "$p" version)"
+            else
+              echo "::error::MCP package does not resolve on the registry: $p"
+              fail=1
+            fi
+          done
+          exit $fail
+
+      - name: Version lock is current
+        # mcp-lock.json exists so "which version broke it" is answerable. A lock
+        # that no longer names the servers in .mcp.json answers nothing.
+        run: |
+          node -e "
+            const fs=require('fs');
+            const strip=s=>s.charCodeAt(0)===0xFEFF?s.slice(1):s;
+            if (!fs.existsSync('mcp-lock.json')) {
+              console.log('::warning::no mcp-lock.json — run: node scripts/sbom.mjs --pin');
+              process.exit(0);
+            }
+            const lock=JSON.parse(strip(fs.readFileSync('mcp-lock.json','utf8')));
+            const mcp=JSON.parse(strip(fs.readFileSync('.mcp.json','utf8')));
+            const live=Object.entries(mcp.mcpServers||{})
+              .filter(([n,c])=>!n.startsWith('//') && c.type!=='http' && c.type!=='sse')
+              .map(([n])=>n);
+            const locked=Object.keys(lock.servers||{});
+            const missing=live.filter(n=>!locked.includes(n));
+            const stale=locked.filter(n=>!live.includes(n));
+            if (missing.length) console.log('::warning::not in mcp-lock.json: '+missing.join(', ')+' — run: node scripts/sbom.mjs --pin');
+            if (stale.length) console.log('::warning::in mcp-lock.json but no longer configured: '+stale.join(', '));
+            console.log('lock generated '+(lock.generatedAt||'unknown')+' for commit '+(lock.platformCommit||'unknown'));
+          "
+
+  skill-routing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Skill inventory is routable
+        # Fails only on truncated descriptions and duplicate names — the two
+        # conditions that break routing outright. "Never invoked" and "ambiguous
+        # pair" are judgement calls and are reported, not enforced, because the
+        # runner has no usage history and one engineer's zero is not the team's.
+        run: node scripts/skill-audit.mjs --ci

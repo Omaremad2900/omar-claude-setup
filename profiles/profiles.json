@@ -1,0 +1,260 @@
+{
+  "$comment": [
+    "Capability profiles. Claude Code has no native profile feature; the supported approximation is",
+    "per-project `enabledPlugins` (project settings override user settings) plus `skillOverrides`.",
+    "",
+    "The model: `core` is what loads everywhere. Every other profile is OPT-IN PER PROJECT, applied to",
+    "that project's .claude/settings.json by `node scripts/apply-profile.mjs`. This is what keeps the",
+    "skill listing under its 1%-of-context budget: nobody loads mobile skills on a backend service.",
+    "",
+    "Measured 2026-09-06: all plugins on = 18,546 tok of plugin skills + ~2,245 user skills against a",
+    "10,000 budget - over DOUBLE. Over budget,",
+    "Claude Code silently drops descriptions of least-used skills, so skills quietly stop triggering.",
+    "",
+    "To use:  node scripts/apply-profile.mjs ai backend --project C:/path/to/repo",
+    "To see:  node scripts/apply-profile.mjs --list"
+  ],
+
+  "profiles": {
+    "core": {
+      "description": "Always on, every project. Cross-cutting quality, security, and language intelligence.",
+      "$trust": [
+        "context-mode is the ONE third-party plugin in core. It comes from github:mksglu/context-mode,",
+        "not Anthropic, and like every plugin it executes arbitrary code with your user privileges.",
+        "Because it sits in core it loads on every project on every machine.",
+        "",
+        "DECIDED 2026-09-06: keep it in core. Its sandboxed-execution tools are the mechanism behind",
+        "the tool-substitution table in rules/context-management.md, so demoting it to an opt-in",
+        "profile would silently break guidance that is always loaded.",
+        "",
+        "The trade is accepted knowingly, not by default. Review it when the plugin updates:",
+        "  node scripts/sbom.mjs   shows its pinned version and marketplace"
+      ],
+      "$cost": "~746 tok listing. Everything here loads on every project, so additions need a real cross-cutting case.",
+      "$egress": [
+        "NOTHING IN CORE SENDS YOUR CODE ANYWHERE, and that is a hard property, not a preference.",
+        "core loads on EVERY repo including client work, so a default that transmits is one nobody",
+        "consented to. For corporate and client engagements it is also a contract question, and a",
+        "profile that loads everywhere is the one place that question cannot be answered per repo.",
+        "",
+        "semgrep was REMOVED entirely on 2026-09-06 (not merely demoted) - see doNotInstall.",
+        "",
+        "Security coverage in core, all of it local:",
+        "  hooks/pre-write.mjs        secret detection, deterministic",
+        "  hooks/pre-write.mjs   hidden Unicode + irreversible migrations",
+        "  rules/security.md              path-gated standards",
+        "For SAST on top of that, run the Semgrep CLI locally: templates/mcp-semgrep-local.json",
+        "claude-security and security-guidance moved to the opt-in `security` profile (2026-10-28)."
+      ],
+      "plugins": [
+        "context-mode@context-mode",
+        "typescript-lsp@claude-plugins-official",
+        "pyright-lsp@claude-plugins-official",
+        "code-review@claude-plugins-official",
+        "claude-md-management@claude-plugins-official",
+        "code-simplifier@claude-plugins-official",
+        "commit-commands@claude-plugins-official",
+        "pr-review-toolkit@claude-plugins-official"
+      ]
+    },
+
+    "security": {
+      "description": "Session-level security plugins: claude-security (scan orchestrator) and security-guidance (pattern warnings on edits, LLM review on stop). Both local, no egress.",
+      "$cost": [
+        "Measured 2026-10-27 on Windows: security-guidance runs a Python hook on every prompt, every",
+        "edit and every stop (~400-600 ms each, plus a pip install check at session start);",
+        "claude-security adds a Bash PostToolUse hook. Together they roughly doubled per-tool-call",
+        "hook time, so they left core. Opt in where a security pass is the work, or run",
+        "/security-review and the agent-flow:security-auditor agent on demand instead."
+      ],
+      "plugins": [
+        "security-guidance@claude-plugins-official",
+        "claude-security@claude-plugins-official"
+      ]
+    },
+
+    "frontend": {
+      "description": "Next.js / React / web UI work.",
+      "$trust": [
+        "impeccable comes from github:pbakaus/impeccable, not Anthropic. Unlike a skills-only plugin it",
+        "ships HOOKS: SessionStart (5s), PostToolUse on Edit|Write (5s) and Stop (30s) all run",
+        "skills/impeccable/scripts/impeccable, which downloads a native binary from the project's GitHub",
+        "releases on first use and checks it against a .sha256 sidecar from the same origin.",
+        "",
+        "DECIDED 2026-10-14: accept it in frontend only, so the hooks run on repos that opt in and",
+        "nowhere else. taste-skill (github:Leonxlnx/taste-skill) is skills only - no hooks, no servers.",
+        "Review both when they update:  node scripts/sbom.mjs"
+      ],
+      "$cost": "~1212 tok listing.",
+      "plugins": [
+        "ui-ux-pro-max@ui-ux-pro-max-skill",
+        "modern-web-guidance@claude-plugins-official",
+        "figma@claude-plugins-official",
+        "frontend-design@claude-plugins-official",
+        "vercel@claude-plugins-official",
+        "impeccable@impeccable",
+        "taste-skill@taste-skill"
+      ]
+    },
+
+    "backend": {
+      "description": "Supabase + Sentry API stack (NestJS or Next.js route handlers on Supabase). NOT for a repo on another stack (e.g. TypeORM + App Insights): core alone is enough there.",
+      "$cost": "~760 tok listing.",
+      "plugins": [
+        "supabase@claude-plugins-official",
+        "sentry@claude-plugins-official"
+      ]
+    },
+
+    "mobile": {
+      "description": "Expo / React Native. The single largest plugin (24 skills, ~3.1k tok) - never load it on a web or backend repo.",
+      "$cost": "~3106 tok listing. The most expensive profile by far.",
+      "plugins": ["expo@claude-plugins-official"]
+    },
+
+    "ai": {
+      "description": "LLM feature work: evals, tracing, agent frameworks, vector search.",
+      "$cost": "~3370 tok listing. qdrant-skills is over a third of it - drop it if you are on pgvector, which rag-retrieval.md recommends by default.",
+      "plugins": [
+        "langfuse@claude-plugins-official",
+        "deepeval@claude-plugins-official",
+        "pydantic-ai@claude-plugins-official",
+        "logfire@claude-plugins-official",
+        "qdrant-skills@claude-plugins-official"
+      ]
+    },
+
+    "platform": {
+      "description": "Building the platform itself: plugins, MCP servers, skills, hooks, autonomous loops. Not for product work.",
+      "$cost": "~4617 tok listing.",
+      "plugins": [
+        "plugin-dev@claude-plugins-official",
+        "mcp-server-dev@claude-plugins-official",
+        "mcp-apps@claude-plugins-official",
+        "agent-sdk-dev@claude-plugins-official",
+        "skill-creator@claude-plugins-official",
+        "example-skills@anthropic-agent-skills",
+        "hookify@claude-plugins-official",
+        "playground@claude-plugins-official",
+        "ralph-loop@claude-plugins-official",
+        "feature-dev@claude-plugins-official",
+        "session-report@claude-plugins-official",
+        "claude-code-setup@claude-plugins-official"
+      ]
+    },
+
+    "data": {
+      "description": "DevOps / QA / data engineering: pipelines, test automation, analytics, infrastructure.",
+      "$cost": "~142 tok listing.",
+      "$egress": [
+        "Nothing in this profile sends code off the machine. semgrep was removed entirely on",
+        "2026-09-06 - see doNotInstall. For SAST, use the LOCAL CLI as a project-scope MCP server:",
+        "    pip install semgrep     (or brew install semgrep)",
+        "    <repo>/.mcp.json:  see templates/mcp-semgrep-local.json",
+        "That is the path Semgrep documents for every editor other than Claude Code, and it scans",
+        "on this machine. Claude Code's own plugin has no local mode."
+      ],
+      "plugins": [
+        "sentry@claude-plugins-official"
+      ]
+    },
+
+    "docs": {
+      "description": "Client deliverables in xlsx/docx/pptx/pdf, plus living project status pages.",
+      "$cost": "~2853 tok listing. Duplicates example-skills - enable one, not both.",
+      "plugins": [
+        "document-skills@anthropic-agent-skills",
+        "project-artifact@claude-plugins-official"
+      ]
+    }
+  },
+
+  "doNotInstall": {
+    "$comment": [
+      "Evaluated and REMOVED on 2026-09-06. Kept here as a standing decision, not a history note:",
+      "each of these looks obviously useful from its marketplace listing, so without this block",
+      "someone re-installs one within a month and quietly degrades the setup.",
+      "",
+      "The first three each define an MCP server that DUPLICATES one in ~/.claude/.mcp.json,",
+      "where ours is deliberately tuned. Verified 2026-09-06.",
+      "",
+      "Mechanism, stated precisely: plugin servers are NAMESPACED as",
+      "`mcp__plugin_<plugin>_<server>__<tool>`, while user-scope servers are `mcp__<server>__<tool>`.",
+      "So the plugin does NOT overwrite ours - you end up running BOTH. That is the actual cost:",
+      "two processes for one capability, two identical tool sets the model must choose between,",
+      "and in the playwright case a real chance it picks the more expensive one with no error.",
+      "It is the ambiguous-pair routing problem from scripts/skill-audit.mjs, applied to tools.",
+      "",
+      "Done. Do not re-install without re-reading the reason beside each one."
+    ],
+    "github@claude-plugins-official": "Points at https://api.githubcopilot.com/mcp/ with an Authorization header - BOTH things we removed. The remote endpoint fails with 'Incompatible auth server: does not support dynamic client registration', and a configured Authorization header disables OAuth fallback. Enabling it does not break our working local server, it parks a permanently-failing one beside it. Use the local binary (scripts/install-github-mcp.mjs).",
+    "context7@claude-plugins-official": "Same package as ours, but runs `npx` directly where ours wraps it as `cmd /c npx` - the wrapper is what makes it reliable on Windows. Enabling it means two node processes and two ~14s cold starts for one docs lookup.",
+    "playwright@claude-plugins-official": "Omits --isolated --headless. Ours sets them deliberately because accessibility-snapshot output is token-hungry (rules/visual-qa.md). Running both lets the model pick the unbounded one: same capability, much higher token cost, and no error to tell you it happened.",
+    "semgrep@claude-plugins-official": "REMOVED 2026-09-06 on security grounds, not quality. It is a CLOUD SAST service: Semgrep's own docs state the Claude Code path 'uses Semgrep's hosted remote plugin' - code is scanned on Semgrep's backend and there is NO local mode for this plugin. For corporate and client work that is third-party code egress, which is a contract question and cannot be answered per-repo once the plugin is installed. Local replacement: templates/mcp-semgrep-local.json (the Semgrep CLI as a project-scope MCP server, scanning on this machine). The cached OAuth session was moved to ~/.semgrep-removed-20260906/ when the plugin was uninstalled.",
+    "claude-mem@thedotmack": "Third-party memory layer duplicating auto-memory + MEMORY.md. rules/mcp-policy.md already rules out server-memory for the same reason. 7 skills, ~401 tok, for coverage we have."
+  },
+
+  "suppressedSkills": {
+    "$comment": [
+      "Duplicate coverage: each of these competes for a trigger already served by a rules/ file",
+      "that PATH-GATES ITSELF IN. A rule needs no routing decision — it arrives with the matching",
+      "file — so a skill covering the same ground can only lose the coin toss, never win it.",
+      "",
+      "Applied at user scope. Files are untouched and every entry is reversible: delete the line",
+      "and re-run `node scripts/apply-profile.mjs --baseline`.",
+      "",
+      "Added 2026-09-05 after the first behavioural audit (scripts/skill-audit.mjs) found 48 of 50",
+      "skills had never been invoked across 137 sessions. These five were the subset that were",
+      "model-invocable, referenced by no command or agent, AND duplicated by an auto-loading rule.",
+      "The rest were left alone: never-invoked is a question, not a verdict.",
+      "",
+      "Every skill suppressed as `off` was a third-party one (see README \"Also uses\"); they are",
+      "not shipped in this repo, so add their entries here when you install them."
+    ],
+
+    "$eval-2026-09-06": [
+      "The process skills below are `user-invocable-only`, NOT `off`, and the distinction is deliberate.",
+      "",
+      "MEASURED TWICE. The first run (scripts/skill-trigger-eval.mjs) disallowed every acting tool",
+      "to isolate 'the routing decision'. That was a design error - skills exist to guide DOING",
+      "work, so a model that cannot act is not the model being asked about. Re-run with tools",
+      "allowed AND these skills temporarily re-enabled:",
+      "",
+      "    tools disallowed, suppressed:   HIT 0  ALT 0  WRONG 0  MISS 19",
+      "    tools allowed,   unsuppressed:  HIT 0  ALT 0  WRONG 0  MISS 19",
+      "",
+      "Same result, so the flaw did not manufacture the finding. Both runs are in evals/.",
+      "",
+      "THE REFINED FINDING, which is more useful than 'skills do not fire':",
+      "Auto-invocation works - Anthropic documents it, and it is probabilistic by design. In a",
+      "separate test `performance` DID fire on 'this page takes 6 seconds to load on mobile'.",
+      "The split is TOPIC vs PROCESS:",
+      "",
+      "  Topic skills   (performance, accessibility, supabase) name things that appear in the",
+      "                 request as nouns. They fire, unreliably.",
+      "  Process skills (systematic-debugging, writing-plans, brainstorming)",
+      "                 describe an APPROACH. Nobody asks for 'a systematic",
+      "                 debugging process'; they say 'the login endpoint 500s'. The description",
+      "                 matches the approach, the prompt describes the problem, and the model",
+      "                 solves the problem directly.",
+      "",
+      "That is not a description that needs rewording. It is a category of skill the routing layer",
+      "cannot reach by matching text, which is why /name invocation is the honest interface for it.",
+      "`user-invocable-only` keeps exactly that and drops the listing cost that bought nothing.",
+      "`off` would have discarded the half that works.",
+      "",
+      "The measured set was 19 process skills; the third-party ones are installed from upstream",
+      "(see README \"Also uses\") and suppressed the same way in a live install.",
+      "",
+      "CAVEATS, kept because they bound the claim: 1 run per case, Sonnet not Opus. Enough to",
+      "establish 'does not fire in practice', not enough to separate 'never' from 'rarely'.",
+      "Re-measure before deleting rather than suppressing:",
+      "    node scripts/skill-trigger-eval.mjs --unsuppress --runs 3 --model claude-opus-5-5"
+    ],
+
+    "systematic-debugging": "user-invocable-only",
+    "writing-plans": "user-invocable-only",
+    "brainstorming": "user-invocable-only",
+    "framework-migrator": "user-invocable-only"
+  }
+}

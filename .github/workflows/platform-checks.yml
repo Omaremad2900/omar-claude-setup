@@ -1,0 +1,115 @@
+name: Platform checks
+
+# Guards the invariants that were found broken by hand on 2026-09-05:
+#   - rules loading in every session because `paths:` frontmatter was malformed
+#   - the skill listing silently over its 1%-of-context budget
+#   - stale model IDs left behind after a model generation ships
+#   - secrets or machine-local absolute paths reaching a distributable file
+#
+# None of these fail loudly at runtime. That is exactly why they need a gate.
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: No UTF-8 BOM in config or markdown
+        # A BOM silently disables two things at once: JSON.parse rejects the file
+        # outright, and markdown frontmatter is only recognised when `---` is the
+        # very first character — so `paths:` gating and agent `model:` fields stop
+        # applying with no error anywhere. PowerShell's `Set-Content -Encoding utf8`
+        # writes one by default, which is how 48 files acquired one here.
+        run: |
+          found=$(find . -type f \( -name '*.json' -o -name '*.md' \) \
+            -not -path './.git/*' -not -path './plugins/*' -not -path './projects/*' \
+            -not -path './node_modules/*' -not -path './file-history/*' \
+            -exec sh -c 'head -c3 "$1" | od -An -tx1 | grep -q "ef bb bf" && echo "$1"' _ {} \;)
+          if [ -n "$found" ]; then
+            echo "::error::UTF-8 BOM found — frontmatter and JSON parsing break silently:"
+            echo "$found"
+            exit 1
+          fi
+
+      - name: Platform config is structurally valid
+        # Rules without `paths:`, agents on superseded models, skills whose name
+        # does not match their directory — all load without erroring and simply
+        # do nothing. Every check here corresponds to a failure that already
+        # happened silently in this repo.
+        run: node scripts/validate-config.mjs --ci
+
+      - name: Enforcement layer fixtures
+        # Rules are context; hooks and permissions are the only real controls.
+        # A hook that silently stops working is a security regression with no
+        # symptom, so the guards get regression tests like code does.
+        run: node tests/hooks.test.mjs
+
+      - name: Context and runtime budgets
+        # Anthropic's published limits: CLAUDE.md < 200 lines, skill listing
+        # <= 1% of the context window, subagent descriptions < 15k tokens.
+        run: node scripts/context-budget.mjs --ci
+
+      - name: Every rule is path-gated or deliberately always-on
+        # A rule without `paths:` loads in every session AND every subagent.
+        # Only the three cross-cutting rules may do that.
+        run: |
+          ALWAYS="git-safety.md context-management.md judge-threshold.md"
+          fail=0
+          for f in rules/*.md; do
+            name=$(basename "$f")
+            case " $ALWAYS " in *" $name "*) continue ;; esac
+            if ! awk '/^---$/{n++; next} n==1 && /^paths:/{found=1} n>=2{exit} END{exit !found}' "$f"; then
+              echo "::error file=$f::missing 'paths:' frontmatter - would load in every session and every subagent"
+              fail=1
+            fi
+          done
+          exit $fail
+
+      - name: Deprecated-API detector is honest
+        # Runs the checker's own detection cases before trusting its verdict.
+        # The greps this replaced could not tell USING a deprecated parameter
+        # from WARNING about one, so they failed the build on CLAUDE.md and
+        # agents/ai-engineer.md for correctly telling people never to write
+        # `budget_tokens`. A gate that fires on correct content trains people to
+        # ignore it, and an ignored gate still costs a red build while buying
+        # no attention. Proving the detector first is what stops that recurring.
+        run: node scripts/check-deprecated-api.mjs --test
+
+      - name: No deprecated API parameters or stale model IDs
+        # Model IDs belong in the claude-api skill, resolved at write time.
+        # Superseded generations silently degrade quality and cost, and a
+        # deprecated parameter is rejected outright on current models.
+        # Scans every markdown/JSON/YAML/source file we own, not three folders.
+        # Escape hatch for deliberate counter-examples: `deprecated-api-ok`.
+        run: node scripts/check-deprecated-api.mjs --ci
+
+      - name: No machine-local absolute paths in distributable config
+        run: |
+          if grep -nE '"[A-Za-z]:[\\/]|/Users/[a-z]|/home/[a-z]' templates/global-settings.json .mcp.json 2>/dev/null \
+               | grep -v '"//' ; then
+            echo "::error::absolute path in distributable config - will not resolve on another machine"
+            exit 1
+          fi
+
+      - name: No secrets or runtime state tracked
+        run: |
+          if git ls-files | grep -E '\.credentials|\.env$|\.key$|history\.jsonl|session-log|^telemetry/|^projects/|venv/'; then
+            echo "::error::secret or runtime state is tracked - it must be gitignored"
+            exit 1
+          fi
+
+      - name: All JSON parses
+        run: |
+          for f in templates/global-settings.json .mcp.json profiles/profiles.json; do
+            node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" || exit 1
+          done

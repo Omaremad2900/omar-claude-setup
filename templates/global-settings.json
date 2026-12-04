@@ -1,0 +1,335 @@
+{
+  "env": {
+    "MCP_TIMEOUT": "120000",
+    "MCP_TOOL_TIMEOUT": "180000",
+    "MAX_MCP_OUTPUT_TOKENS": "25000",
+    "ENABLE_TOOL_SEARCH": "1",
+    "MCP_PROTOCOL_NEGOTIATION": "auto",
+    "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+    "OTEL_METRICS_EXPORTER": "prometheus",
+    "OTEL_LOG_TOOL_DETAILS": "1",
+    "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1"
+  },
+  "permissions": {
+    "allow": [
+      "Read",
+      "Edit",
+      "Write",
+      "MultiEdit",
+      "WebSearch",
+      "WebFetch",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git branch *)",
+      "Bash(npm run *)",
+      "Bash(npm test *)",
+      "Bash(npm ci *)",
+      "Bash(npm install *)",
+      "Bash(pnpm run *)",
+      "Bash(pnpm test *)",
+      "Bash(pnpm install *)",
+      "Bash(npx *)",
+      "Bash(node *)",
+      "Bash(uv *)",
+      "Bash(uvx *)",
+      "Bash(pytest *)",
+      "Bash(ruff *)",
+      "Bash(promptfoo *)",
+      "Bash(docker *)",
+      "Bash(kubectl *)",
+      "Bash(helm *)",
+      "Bash(supabase *)",
+      "Bash(vercel *)",
+      "Bash(eas *)",
+      "mcp__plugin_context-mode_context-mode__ctx_search",
+      "mcp__plugin_context-mode_context-mode__ctx_execute",
+      "mcp__plugin_context-mode_context-mode__ctx_batch_execute",
+      "mcp__plugin_context-mode_context-mode__ctx_execute_file",
+      "Bash(git check-ignore *)",
+      "mcp__plugin_context-mode_context-mode__ctx_fetch_and_index",
+      "mcp__plugin_context-mode_context-mode__ctx_index",
+      "Bash(git fetch *)",
+      "Bash(git pull *)",
+      "Bash(git mv *)",
+      "Bash(git reset *)",
+      "Bash(git tag *)",
+      "Bash(git apply *)",
+      "Bash(git rebase *)",
+      "Bash(git worktree *)",
+      "Bash(git ls-remote *)",
+      "Bash(gh pr *)",
+      "Bash(gh run *)",
+      "Bash(gh api *)",
+      "Bash(gh variable *)",
+      "Bash(npm view *)",
+      "mcp__context7__resolve-library-id",
+      "mcp__context7__query-docs",
+      "PowerShell(git status *)",
+      "PowerShell(git diff *)",
+      "PowerShell(git log *)",
+      "PowerShell(git add *)",
+      "PowerShell(git commit *)",
+      "PowerShell(git checkout *)",
+      "PowerShell(git switch *)",
+      "PowerShell(git branch *)",
+      "PowerShell(npm run *)",
+      "PowerShell(npm test *)",
+      "PowerShell(npm ci *)",
+      "PowerShell(npm install *)",
+      "PowerShell(npx *)",
+      "PowerShell(node *)",
+      "PowerShell(git check-ignore *)",
+      "PowerShell(git fetch *)",
+      "PowerShell(git pull *)",
+      "PowerShell(git mv *)",
+      "PowerShell(git reset *)",
+      "PowerShell(git tag *)",
+      "PowerShell(git apply *)",
+      "PowerShell(git rebase *)",
+      "PowerShell(git worktree *)",
+      "PowerShell(git ls-remote *)",
+      "PowerShell(gh pr *)",
+      "PowerShell(gh run *)",
+      "PowerShell(gh api *)",
+      "PowerShell(gh variable *)",
+      "PowerShell(npm view *)"
+    ],
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Read(**/.env.development)",
+      "Read(**/.env.staging)",
+      "Read(**/.env.production)",
+      "Read(**/.env.test)",
+      "Edit(~/.ssh/**)",
+      "Edit(~/.aws/**)",
+      "Edit(**/.env)",
+      "Edit(**/.env.local)",
+      "Edit(**/.env.*.local)",
+      "Edit(**/.env.development)",
+      "Edit(**/.env.staging)",
+      "Edit(**/.env.production)",
+      "Edit(**/.env.test)",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "PowerShell(Invoke-WebRequest *)",
+      "PowerShell(Invoke-RestMethod *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean -fd*)",
+      "Bash(sudo *)",
+      "Bash(chmod 777 *)",
+      "Bash(claude * --dangerously-skip-permissions*)",
+      "Bash(git checkout -B *)",
+      "Bash(git checkout -f *)",
+      "Bash(git checkout --force *)",
+      "Bash(git switch -C *)",
+      "Bash(git switch --force-create *)",
+      "Bash(git branch -f *)",
+      "Bash(git branch --force *)",
+      "PowerShell(git reset --hard *)",
+      "PowerShell(git checkout -B *)",
+      "PowerShell(git checkout -f *)",
+      "PowerShell(git checkout --force *)",
+      "PowerShell(git switch -C *)",
+      "PowerShell(git branch -f *)",
+      "PowerShell(git push --force *)",
+      "PowerShell(git push -f *)",
+      "PowerShell(git clean -fd*)",
+      "PowerShell(git switch --force-create *)",
+      "PowerShell(git branch --force *)"
+    ],
+    "ask": [
+      "Bash(npm publish *)",
+      "Bash(pnpm publish *)",
+      "Bash(vercel --prod *)",
+      "Bash(eas submit *)",
+      "Bash(supabase db push *)"
+    ],
+    "defaultMode": "default",
+    "blockReadsOutsideWorkingDirectories": false,
+    "additionalDirectories": []
+  },
+  "model": "opus",
+  "autoCompactWindow": 350000,
+  "skillOverrides": {
+    "systematic-debugging": "user-invocable-only",
+    "writing-plans": "user-invocable-only",
+    "brainstorming": "user-invocable-only",
+    "framework-migrator": "user-invocable-only",
+    "clean-code-guard": "user-invocable-only",
+    "test-guard": "user-invocable-only",
+    "judge-evaluation": "user-invocable-only"
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.claude/hooks/pre-tool-use.mjs"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.claude/hooks/pre-write.mjs"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.claude/hooks/post-format.mjs",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/session-start-global.sh",
+            "async": true
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c \"node ~/.claude/hooks/context-mode-cache-heal.mjs\""
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/notify.sh",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/session-end.sh",
+            "async": true
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "agent-flow@agent-flow": true,
+    "context-mode@context-mode": true,
+    "supabase@claude-plugins-official": false,
+    "typescript-lsp@claude-plugins-official": true,
+    "ralph-loop@claude-plugins-official": false,
+    "ui-ux-pro-max@ui-ux-pro-max-skill": false,
+    "impeccable@impeccable": false,
+    "taste-skill@taste-skill": false,
+    "code-review@claude-plugins-official": true,
+    "security-guidance@claude-plugins-official": false,
+    "frontend-design@claude-plugins-official": false,
+    "pr-review-toolkit@claude-plugins-official": true,
+    "code-simplifier@claude-plugins-official": true,
+    "vercel@claude-plugins-official": false,
+    "figma@claude-plugins-official": false,
+    "feature-dev@claude-plugins-official": false,
+    "agent-sdk-dev@claude-plugins-official": false,
+    "claude-md-management@claude-plugins-official": true,
+    "hookify@claude-plugins-official": false,
+    "commit-commands@claude-plugins-official": true,
+    "playground@claude-plugins-official": false,
+    "skill-creator@claude-plugins-official": false,
+    "plugin-dev@claude-plugins-official": false,
+    "pyright-lsp@claude-plugins-official": true,
+    "mcp-server-dev@claude-plugins-official": false,
+    "mcp-apps@claude-plugins-official": false,
+    "langfuse@claude-plugins-official": false,
+    "deepeval@claude-plugins-official": false,
+    "pydantic-ai@claude-plugins-official": false,
+    "qdrant-skills@claude-plugins-official": false,
+    "logfire@claude-plugins-official": false,
+    "expo@claude-plugins-official": false,
+    "sentry@claude-plugins-official": false,
+    "modern-web-guidance@claude-plugins-official": false,
+    "document-skills@anthropic-agent-skills": false,
+    "example-skills@anthropic-agent-skills": false,
+    "claude-security@claude-plugins-official": false,
+    "session-report@claude-plugins-official": false,
+    "project-artifact@claude-plugins-official": false,
+    "claude-code-setup@claude-plugins-official": false
+  },
+  "extraKnownMarketplaces": {
+    "agent-flow": {
+      "source": {
+        "source": "github",
+        "repo": "omaremad2900/agent-flow"
+      }
+    },
+    "ui-ux-pro-max-skill": {
+      "source": {
+        "source": "github",
+        "repo": "nextlevelbuilder/ui-ux-pro-max-skill"
+      }
+    },
+    "context-mode": {
+      "source": {
+        "source": "github",
+        "repo": "mksglu/context-mode"
+      }
+    },
+    "anthropic-agent-skills": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/skills"
+      }
+    },
+    "impeccable": {
+      "source": {
+        "source": "github",
+        "repo": "pbakaus/impeccable"
+      }
+    },
+    "taste-skill": {
+      "source": {
+        "source": "github",
+        "repo": "Leonxlnx/taste-skill"
+      }
+    }
+  },
+  "effortLevel": "medium",
+  "autoUpdatesChannel": "latest",
+  "tui": "fullscreen",
+  "inputNeededNotifEnabled": true,
+  "agentPushNotifEnabled": true
+}

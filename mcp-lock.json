@@ -1,0 +1,44 @@
+{
+  "$comment": [
+    "Resolved versions of every MCP server package, recorded at the time shown.",
+    "This does NOT change .mcp.json — EXC-001 keeps the maintainer on @latest deliberately.",
+    "Its jobs are: (1) give the team a reproducible reference, (2) make 'which version",
+    "broke it' answerable after the fact, (3) be the diff you review before pinning for real.",
+    "Regenerate with: node scripts/sbom.mjs --pin"
+  ],
+  "generatedAt": "2026-09-05T22:14:16.788Z",
+  "platformCommit": "4a298b4d71bcfd2315b372a7f8ad682f6041af9a",
+  "servers": {
+    "context7": {
+      "package": "@upstash/context7-mcp",
+      "declared": "latest",
+      "resolved": "4.0.5"
+    },
+    "chrome-devtools": {
+      "package": "chrome-devtools-mcp",
+      "declared": "latest",
+      "resolved": "1.8.0"
+    },
+    "playwright": {
+      "package": "@playwright/mcp",
+      "declared": "latest",
+      "resolved": "0.0.80"
+    },
+    "firecrawl": {
+      "package": "firecrawl-mcp",
+      "declared": "latest",
+      "resolved": "3.24.0"
+    }
+  },
+  "remote": {
+    "vercel": "https://mcp.vercel.com",
+    "expo": "https://mcp.expo.dev/mcp"
+  },
+  "binaries": {
+    "github": {
+      "command": "github-mcp-server",
+      "install": "node scripts/install-github-mcp.mjs",
+      "verification": "sha256 against the release manifest before unpack"
+    }
+  }
+}

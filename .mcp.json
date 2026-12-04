@@ -1,0 +1,87 @@
+{
+  "//": "Global (user-scope) MCP servers. Policy: Tier 1 only, every server scoped/read-only where possible. Per-project servers (Supabase project_ref, Sentry org/project, Postgres DATABASE_URI, Linear, Stripe, Figma) belong in the PROJECT .mcp.json, not here. See rules/mcp-policy.md.",
+
+  "mcpServers": {
+    "context7": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "@upstash/context7-mcp"],
+      "env": {}
+    },
+
+    "github": {
+      "//": [
+        "LOCAL stdio, not the remote endpoint. The remote https://api.githubcopilot.com/mcp/",
+        "fails with 'Incompatible auth server: does not support dynamic client registration':",
+        "Claude Code attempts OAuth DCR (RFC 7591) and GitHub's auth server does not offer it.",
+        "That is not a misconfiguration to work around - DCR is deprecated in the 2026-07-28 MCP",
+        "spec in favour of CIMD (see rules/mcp-policy.md), so the remote path is a doomed one.",
+        "",
+        "The token is read from the environment, never stored here. Set it once per machine:",
+        "  Windows: setx GITHUB_PERSONAL_ACCESS_TOKEN \"<token>\"",
+        "  bash:    export GITHUB_PERSONAL_ACCESS_TOKEN=<token>   (in your shell profile)",
+        "Scopes needed: repo, read:org, workflow.",
+        "",
+        "Install the binary (checksum-verified) with:  node scripts/install-github-mcp.mjs",
+        "Command is PATH-relative on purpose - an absolute path would not resolve on a",
+        "teammate's machine, and CI blocks machine-local paths in distributable config.",
+        "",
+        "--toolsets replaces the old X-MCP-Toolsets header: 4 groups instead of ~21, which is",
+        "server-side scoping and therefore stronger and cheaper than client-side deferral.",
+        "Not --read-only: opening a PR or an issue IS the review gate our agent-architecture",
+        "rule requires. Add --read-only if a given machine should never write to GitHub."
+      ],
+      "command": "github-mcp-server",
+      "args": ["stdio", "--toolsets", "repos,issues,pull_requests,actions"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    },
+
+    "vercel": {
+      "//": "OAuth via /mcp. For a single project, prefer the scoped URL https://mcp.vercel.com/<org>/<project> in that project's .mcp.json.",
+      "type": "http",
+      "url": "https://mcp.vercel.com"
+    },
+
+    "expo": {
+      "//": "EAS build/update state + SDK-correct Expo docs. OAuth via /mcp.",
+      "type": "http",
+      "url": "https://mcp.expo.dev/mcp"
+    },
+
+    "chrome-devtools": {
+      "//": "--slim is mandatory for token cost. Real LCP/INP/CLS traces, network waterfalls, console errors. Drive from a subagent, not the main session.",
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "chrome-devtools-mcp@latest",
+        "--slim",
+        "--headless"
+      ],
+      "env": {}
+    },
+
+    "playwright": {
+      "//": "A11y-snapshot output is token-hungry. --mobile/--isolated reduce it. Invoke ONLY from the ui-inspector subagent (see rules/visual-qa.md).",
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@playwright/mcp@latest",
+        "--isolated",
+        "--headless"
+      ],
+      "env": {}
+    },
+
+    "firecrawl": {
+      "//": "Genuine crawl/extract jobs only. For library docs use context7; for single pages use WebFetch or ctx_fetch_and_index.",
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "firecrawl-mcp"],
+      "env": {}
+    }
+  }
+}

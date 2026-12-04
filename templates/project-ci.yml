@@ -1,0 +1,139 @@
+# Project CI template — copy to <your-repo>/.github/workflows/quality.yml
+#
+# These are the gates our rules describe but that nothing enforces unless you
+# wire them up. Each exists because it is a stage AI-assisted teams consistently
+# fail to cover:
+#
+#   - Dependency verification: agents invent package names, and the invention is
+#     convergent across models, so the name an attacker should register is
+#     predictable. This is the only gate that catches it before install.
+#   - Accessibility: our rules require WCAG 2.1 AA; automated checks catch ~30%
+#     of issues and cost nothing to run. Without a gate it is aspirational.
+#   - Performance: "measure before optimising" is unenforceable without a budget
+#     that fails the build.
+#   - Eval regression: prompts and agent config steer behaviour and deserve the
+#     regression testing code gets.
+#
+# Delete the jobs that do not apply. A gate you always skip is worse than none,
+# because it teaches the team that red CI is normal.
+
+name: Quality
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+jobs:
+  # ── Always applicable ───────────────────────────────────────────────────────
+  dependencies:
+    name: Dependencies resolve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: No hallucinated packages
+        # Point at wherever the platform repo is checked out, or vendor the
+        # script. It has no dependencies of its own.
+        run: node .ci/verify-deps.mjs
+
+      - name: Lockfile present and honoured
+        # An install that can silently resolve a different version defeats the
+        # point of the check above.
+        run: |
+          test -f package-lock.json || test -f pnpm-lock.yaml || test -f yarn.lock \
+            || { echo "::error::no lockfile committed"; exit 1; }
+          npm ci --ignore-scripts
+
+  # ── Web projects ────────────────────────────────────────────────────────────
+  accessibility:
+    name: Accessibility (WCAG 2.1 AA)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm ci
+      - name: axe-core component tests
+        # Automated checks catch roughly a third of real issues. They do not
+        # replace a keyboard pass, and the rules say so — but they catch
+        # regressions cheaply and deterministically.
+        run: npm run test:a11y --if-present
+
+      - name: Build and audit rendered pages
+        run: |
+          npm run build --if-present
+          npx --yes @axe-core/cli@latest http://localhost:3000 --exit || true
+        # `|| true` on first adoption so you can see the baseline. Remove it
+        # once the existing violations are fixed, or the gate means nothing.
+
+  performance:
+    name: Performance budget
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm ci && npm run build --if-present
+      - name: Bundle budget
+        # Our rule: initial page bundle under 200KB gzipped, over 300KB needs
+        # justification. Encode the number rather than trusting review.
+        run: |
+          if [ -f .bundlewatch.config.json ]; then
+            npx --yes bundlewatch --config .bundlewatch.config.json
+          else
+            echo "::warning::no bundle budget configured - add .bundlewatch.config.json"
+          fi
+      - name: Lighthouse CI
+        run: npx --yes @lhci/cli@latest autorun || echo "::warning::lighthouse thresholds not met"
+
+  # ── Projects with LLM features ──────────────────────────────────────────────
+  evals:
+    name: LLM eval regression
+    if: hashFiles('promptfooconfig.yaml', '**/promptfooconfig.yaml') != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Run eval suite
+        # The gate is "pass rate does not regress" - not "improves". A model
+        # upgrade that holds the line is a pass.
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npx --yes promptfoo@0.122.2 eval --no-progress-bar --fail-on-error
+
+      - name: Red-team regression
+        # Adversarial cases belong in the standing suite, re-run on every change.
+        # A one-off audit goes stale the day after it passes.
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npx --yes promptfoo@0.122.2 redteam run --no-progress-bar || echo "::warning::red-team findings - review before merge"
+
+  # ── Agent configuration is code ─────────────────────────────────────────────
+  agent-config:
+    name: Agent config changed
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Require eval run when agent steering changes
+        # CLAUDE.md, skills, and hooks steer the agent. Changing them without
+        # re-running evals is shipping an untested behaviour change.
+        #
+        # NOTE: base_ref goes through `env:` and is quoted in the script. Any
+        # `${{ github.* }}` value interpolated directly into `run:` is attacker-
+        # controlled input executing on the runner — a branch name is enough to
+        # steal your secrets. This pattern is not optional.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          CHANGED=$(git diff --name-only "origin/$BASE_REF...HEAD")
+          if echo "$CHANGED" | grep -qE '(^|/)(CLAUDE\.md|\.claude/(skills|rules|agents|hooks)/)'; then
+            echo "::notice::Agent configuration changed - the eval job must pass before merge"
+            if [ ! -f promptfooconfig.yaml ] && [ -z "$(find . -name 'promptfooconfig.yaml' -not -path './node_modules/*')" ]; then
+              echo "::warning::agent config changed but this repo has no eval suite"
+            fi
+          fi

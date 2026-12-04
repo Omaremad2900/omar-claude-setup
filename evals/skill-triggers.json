@@ -1,0 +1,38 @@
+{
+  "$comment": [
+    "Trigger cases for the skills that scripts/skill-audit.mjs found have never been invoked.",
+    "Cases for third-party skills (see README \"Also uses\") are not shipped here.",
+    "",
+    "Each prompt is written the way a real request arrives, NOT the way the skill's description",
+    "is worded. That distinction is the whole point: a skill that only fires when you echo its",
+    "own description back at it is a skill that never fires.",
+    "",
+    "`expect` is the skill that should win. `also_ok` are skills whose firing would also be a",
+    "reasonable answer to the same prompt - counted as a hit for the layer, not for that case.",
+    "",
+    "Run:  node scripts/skill-trigger-eval.mjs",
+    "      node scripts/skill-trigger-eval.mjs --case debugging --runs 3"
+  ],
+  "cases": [
+    {
+      "name": "debugging",
+      "expect": "systematic-debugging",
+      "prompt": "The login endpoint returns 500 for about one in twenty requests and I cannot reproduce it locally. Figure out what is going on."
+    },
+    {
+      "name": "planning",
+      "expect": "writing-plans",
+      "prompt": "We need to add multi-tenant billing to the API. Break this into steps I can hand to two engineers."
+    },
+    {
+      "name": "brainstorming",
+      "expect": "brainstorming",
+      "prompt": "I want to add some kind of notifications feature but I have not thought it through. Help me work out what it should actually do."
+    },
+    {
+      "name": "framework-migration",
+      "expect": "framework-migrator",
+      "prompt": "This project is on Next.js 13 with the pages router. Move it to the app router."
+    }
+  ]
+}

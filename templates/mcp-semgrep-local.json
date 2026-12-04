@@ -1,0 +1,39 @@
+{
+  "//": [
+    "LOCAL Semgrep as a project-scope MCP server. Copy the mcpServers entry into",
+    "<repo>/.mcp.json for any repo where you want SAST.",
+    "",
+    "WHY THIS AND NOT THE PLUGIN: Claude Code's semgrep plugin is a front end for",
+    "Semgrep's HOSTED service - their docs say the Claude Code path 'uses Semgrep's",
+    "hosted remote plugin', and that plugin has no local mode. Code is scanned on",
+    "their backend. For corporate and client work that is third-party code egress.",
+    "",
+    "This path runs the same scanner ON THIS MACHINE. Nothing leaves it.",
+    "",
+    "PREREQUISITE, once per laptop:",
+    "    pip install semgrep          (or: brew install semgrep)",
+    "    semgrep --version            confirm it is on PATH",
+    "Do NOT run `semgrep login` - that is what re-attaches it to the cloud.",
+    "",
+    "WHAT YOU TRADE AWAY versus the hosted plugin:",
+    "  - no automatic scan-on-write hook; the model calls the tools when relevant,",
+    "    or you ask it to. Pair with a pre-commit hook if you want it enforced.",
+    "  - Supply Chain and Secrets scanning are cloud features. Our local coverage",
+    "    for secrets is hooks/pre-write.mjs, which is deterministic and blocks.",
+    "  - community rules only, no org policy sync.",
+    "",
+    "WHAT YOU KEEP: the Semgrep Code rule engine, entirely offline."
+  ],
+
+  "mcpServers": {
+    "semgrep": {
+      "//": "Windows needs the cmd wrapper for the same reason our other stdio servers do.",
+      "command": "semgrep",
+      "args": ["mcp"],
+      "env": {
+        "//": "Belt and braces: refuse to contact the platform even if a token exists.",
+        "SEMGREP_SEND_METRICS": "off"
+      }
+    }
+  }
+}

@@ -1,0 +1,137 @@
+# ── Secrets ──────────────────────────────────────────────
+.credentials.json
+local.json
+
+# ── Runtime / session data (never push) ──────────────────
+cache/
+history.jsonl
+backups/
+downloads/
+file-history/
+plans/
+plugins/
+projects/
+session-env/
+session-log.txt
+sessions/
+shell-snapshots/
+statsig/
+telemetry/
+todos/
+debug/
+ide/
+memory/
+mcp-needs-auth-cache.json
+
+# ── Temp scripts created during setup ────────────────────
+do_commit.bat
+push.ps1
+
+# ── Isolated agent worktrees ─────────────────────────────
+.worktrees/
+
+# ── Logs ─────────────────────────────────────────────────
+*.log
+
+# ── Editor/tool backups ──────────────────────────────────
+# *.bak alone misses the timestamped form Claude Code writes when it rewrites
+# settings.json (settings.json.bak-2026-09-16T13-05-49-200Z).
+*.bak
+*.bak-*
+
+# ── Windows artifacts ────────────────────────────────────
+Thumbs.db
+desktop.ini
+
+# -- Recent additions based on directory state --
+context-mode/
+paste-cache/
+tasks/*
+!tasks/plan.md
+!tasks/todo.md
+usage-data/
+.checkpoint-*
+.session-start-time
+last-checkpoint.txt
+
+# -- MCP Knowledge Graph databases --
+memory.json
+*.sqlite
+*.db
+
+# -- Local-only state & one-off artifacts (never push) --
+.last-cleanup
+remote-settings.json
+.archived-commands/
+install.ps1
+install.sh
+
+# Local project-scope overrides (machine-specific, never distributed)
+.claude/settings.local.json
+**/settings.local.json
+
+# Runtime, virtualenvs, and key material - never distributed
+security/agent-sdk-venv/
+daemon/
+*.key
+.semgrep/
+**/__pycache__/
+*.pyc
+
+# Generated inventory — regenerate with: node scripts/sbom.mjs --out sbom.json
+# mcp-lock.json is NOT ignored: it is a reviewed lock, not an artifact.
+sbom.json
+
+# Python venvs created by agent-sdk experiments — never source
+security/
+**/agent-sdk-venv/
+
+# ── Runtime state that is NOT platform source ────────────────────────────────
+# Untracked 2026-09-06. Each of these is written by Claude Code or by a local
+# run, is machine-specific, and caused confusing diffs in a shared repo.
+
+# Project-scope settings for ~/.claude itself. Accumulates per-session
+# permission grants ("Bash(bash /tmp/final-review.sh)") that exist on exactly
+# one machine and mean nothing to anyone else.
+.claude/settings.json
+
+# Claude Code account/policy state (restrictions, compliance taints). Runtime,
+# not config we author. The trailing glob matters: the companion receipt is
+# written as policy-limits.json.stamp.json and rewrites its confirmed_at on a
+# timer, so a bare "policy-limits.json" line leaves it churning untracked.
+policy-limits.json*
+
+# Eval run OUTPUT — costs, timestamps, one machine's results. The eval CASES
+# (evals/skill-triggers.json) stay tracked; regenerate results with
+#   node scripts/skill-trigger-eval.mjs --json evals/results-<date>.json
+evals/results-*.json
+
+# Build-process working state. The platform's durable decisions were extracted
+# to docs/DECISIONS.md on 2026-09-06; what remains here is the plan and
+# checklist used to build it, which is maintainer scratch, not team reference.
+tasks/
+
+# Skill-sync cache. Claude Code downloads marketplace skills into a bucket dir
+# named for an account-scoped UUID pair, so the path itself differs per account.
+# 346 files / 11MB of vendored third-party content (fonts, licenses, .xsd, .py)
+# that the client re-fetches on demand. Authored skills live in skills/<name>/.
+skills/synced/
+
+# The live settings file. Claude Code appends every approved permission to this
+# on the fly, so it is an output, not a source -- it refilled with one-off
+# session grants three times on 2026-09-16 alone. It also carries machine-local
+# values (OTEL_RESOURCE_ATTRIBUTES=machine=win11-primary) that must differ on
+# any other machine. The reviewed intent is tracked as
+# templates/global-settings.json; restore with scripts/apply-global-settings.mjs.
+# Leading slash: only this root file, not settings.json elsewhere in the tree.
+/settings.json
+
+# Runtime MCP discover verdicts and agent state
+state/
+
+# Runtime, account and backup files (never commit)
+.claude.json
+chrome/
+remote-settings.json.*
+hooks/_bak-sh/
+skills/.trash/

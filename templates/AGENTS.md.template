@@ -1,0 +1,39 @@
+# Project Rules — <PROJECT_NAME>
+
+Cross-tool workspace rules (read by Antigravity, Claude Code, and any AGENTS.md-aware agent).
+Global standards live in `~/.gemini/AGENTS.md` (Antigravity) / `~/.claude/CLAUDE.md` (Claude) — this file adds only project-specific context. Keep it short; do not restate global rules.
+
+## Stack
+
+<!-- Delete lines that don't apply; pin real versions -->
+
+- Frontend: Next.js <version> (App Router), Tailwind, shadcn/ui
+- Backend: NestJS <version> / Supabase (project ref: `<ref>`)
+- Mobile: Expo SDK <version>, Expo Router
+- Language: TypeScript strict / Python <version>
+
+## Commands
+
+- Dev: `npm run dev`
+- Typecheck: `npm run typecheck`
+- Lint: `npm run lint`
+- Test: `npm run test`
+- Build: `npm run build`
+
+## Project Conventions
+
+<!-- Only things NOT derivable from the code or covered by global rules, e.g.: -->
+
+- User-facing language: <English | German | Arabic>
+- Key domain terms: <glossary>
+- Do-not-touch areas: <paths + why>
+
+## Environments
+
+- Local: <url> · Staging: <url> · Production: <url>
+- Deploy: <platform + how>
+
+## Session Continuity
+
+- Read `HANDOFF.md` at session start if present; write it before ending a long session.
+- Standing notes in `MEMORY.md`.

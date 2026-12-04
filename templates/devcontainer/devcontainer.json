@@ -1,0 +1,93 @@
+{
+  "//": [
+    "Sandboxed lane for UNATTENDED agent runs.",
+    "",
+    "Why it exists: on native Windows there is no OS sandbox. Every Read/Edit deny",
+    "rule is bypassable by a script the model writes that opens the file itself, and",
+    "`auto` permission mode is a probabilistic classifier, not a boundary. Attended",
+    "work on Windows is fine — you are the boundary. Unattended work is not.",
+    "",
+    "This container IS the boundary: the agent cannot reach the host filesystem,",
+    "the host network is filtered, and the blast radius of anything it does is the",
+    "container. Use it for /parallel-ralph, ralph-loop.sh, overnight runs, and any",
+    "`claude -p` loop.",
+    "",
+    "Copy this directory into a project as .devcontainer/ and open it in VS Code",
+    "(Dev Containers: Reopen in Container), or run it directly:",
+    "  docker build -t claude-sandbox .devcontainer",
+    "",
+    "  PowerShell:  docker run --rm -it -v \"${PWD}:/work\" -w /work claude-sandbox",
+    "  macOS/Linux: docker run --rm -it -v \"$PWD:/work\" -w /work claude-sandbox",
+    "",
+    "WINDOWS TRAP, verified 2026-09-06: do NOT run the mount from Git Bash. MSYS",
+    "rewrites the container-side path, so `-v $PWD:/work` becomes",
+    "`\\Program Files\\Git\\work` and Docker silently mounts an EMPTY directory --",
+    "no error, the agent just sees no files. Use PowerShell, or prefix the command",
+    "with MSYS_NO_PATHCONV=1 and pass a Windows-style source path.",
+    "",
+    "Verified working on 2026-09-06: project readable at /work, host paths outside",
+    "the mount unreachable, writes outside /work denied, running as uid 1001."
+  ],
+
+  "name": "claude-agent-sandbox",
+  "build": { "dockerfile": "Dockerfile" },
+
+  "//workspace": "The project is the ONLY host path mounted. Nothing above it is reachable.",
+  "workspaceFolder": "/work",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/work,type=bind,consistency=cached",
+
+  "//mounts": [
+    "Credentials are mounted read-only and as a named volume, not a host bind, so",
+    "a compromised run cannot rewrite the host's ~/.claude. Auth once inside the",
+    "container with `claude` and the volume persists it across runs."
+  ],
+  "mounts": [
+    "source=claude-sandbox-config,target=/home/agent/.claude,type=volume"
+  ],
+
+  "//runArgs": [
+    "no-new-privileges blocks setuid escalation.",
+    "cap-drop=ALL removes every Linux capability; nothing here needs one.",
+    "The memory and pid limits bound a runaway loop's damage to the container.",
+    "Note: --network is NOT set to none — the agent needs the Anthropic API. Filter",
+    "egress at the Docker network or host firewall if the work is sensitive."
+  ],
+  "runArgs": [
+    "--security-opt",
+    "no-new-privileges",
+    "--cap-drop",
+    "ALL",
+    "--memory",
+    "8g",
+    "--pids-limit",
+    "512"
+  ],
+
+  "containerUser": "agent",
+  "remoteUser": "agent",
+
+  "containerEnv": {
+    "CLAUDE_CONFIG_DIR": "/home/agent/.claude",
+    "//": "Startup timeouts still matter: npx cold start is slow on first build.",
+    "MCP_TIMEOUT": "120000",
+    "MCP_TOOL_TIMEOUT": "180000",
+    "IS_SANDBOX": "1"
+  },
+
+  "features": {
+    "ghcr.io/devcontainers/features/git:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode"
+      ]
+    }
+  }
+}
