@@ -4,6 +4,9 @@ My global [Claude Code](https://docs.claude.com/en/docs/claude-code) setup, kept
 
 This README is for **humans**. It is not in `rules/` and `CLAUDE.md` does not import it, so it costs no model context.
 
+> **About this repository.** A cleaned public snapshot of the private setup I use every day; its history was reset to
+> remove private context, so it starts with a single commit.
+
 ---
 
 ## Highlights
